@@ -106,7 +106,7 @@ export function materielProbable(nom: string): Materiel {
   return 'pile';
 }
 
-const KG_DE_DEPART: Record<Materiel, number> = { barre: 40, pile: 20, haltere: 10, disque: 10, corps: 0 };
+const KG_DE_DEPART: Record<Materiel, number> = { barre: 40, fixe: 20, pile: 20, haltere: 10, disque: 10, corps: 0 };
 
 /** Un exercice prêt à l'emploi : ses réglages connus s'il est déjà dans un plan, sinon ceux de l'exercice remplacé. */
 export function exoDepuis(modele: Modele, connus: Exo[], remplace?: Exo): Exo {

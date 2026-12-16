@@ -92,6 +92,32 @@ function DisqueDeFace({ kg }: { kg: number }) {
   );
 }
 
+/** Une barre toute faite : deux têtes pleines, avec le poids écrit dessus. */
+function BarreFixe({ kg }: { kg: number }) {
+  const h = 76 + Math.min(1, kg / 40) * 56;
+  return (
+    <>
+      <defs>
+        <linearGradient id="acier-fixe" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#F7F8F8" /><stop offset=".55" stopColor="#A9AEB2" /><stop offset="1" stopColor="#6D7175" />
+        </linearGradient>
+      </defs>
+      <rect x="60" y="128" width="270" height="14" fill="url(#acier-fixe)" />
+      {[0, 1].map((i) => (
+        <g key={i} transform={i ? 'translate(390 0) scale(-1 1)' : undefined}>
+          <rect x="62" y="117" width="11" height="36" rx="3" fill="url(#acier-fixe)" />
+          <rect x="2" y={135 - h / 2} width="62" height={h} rx="11" fill="#2B2D2F" />
+          <rect x="2" y={135 - h / 2} width="62" height={h * 0.16} rx="9" fill="#5B5F63" />
+          <text transform={i ? 'translate(66 0) scale(-1 1)' : undefined} fill="#fff" textAnchor="middle" fontWeight="900">
+            <tspan x="33" y="144" fontSize={nombre(kg).length > 2 ? 23 : 36}>{nombre(kg)}</tspan>
+            <tspan x="33" y="161" fontSize="14">KG</tspan>
+          </text>
+        </g>
+      ))}
+    </>
+  );
+}
+
 type Props = { exo: Exo; kg: number; dispo: number[] };
 
 /** Dessine ce qu'il faut préparer pour la série, avec la consigne en toutes lettres. */
@@ -102,6 +128,7 @@ export function Charge({ exo, kg, dispo }: Props) {
     barre: kg < barre ? `Moins que la barre seule (${nombre(barre)} kg)`
       : disques.length ? `De chaque côté : ${disques.map(nombre).join(' + ')} kg${manque ? `, il manque ${nombre(manque)} kg` : ''}`
         : manque ? `Il manque ${nombre(manque)} kg` : 'Barre seule',
+    fixe: `Barre toute faite de ${nombre(kg)} kg`,
     pile: `Goupille sur ${nombre(kg)} kg`,
     haltere: exo.paire ? `Deux haltères de ${nombre(kg)} kg` : `Un haltère de ${nombre(kg)} kg`,
     disque: `Disque de ${nombre(kg)} kg`,
@@ -115,6 +142,7 @@ export function Charge({ exo, kg, dispo }: Props) {
         : (
           <svg className="charge-dessin" viewBox="0 0 390 270" role="img" aria-label={consigne}>
             {exo.materiel === 'barre' && <Barre disques={disques} />}
+            {exo.materiel === 'fixe' && <BarreFixe kg={kg} />}
             {exo.materiel === 'pile' && <Pile kg={kg} max={max} />}
             {exo.materiel === 'haltere' && (exo.paire ? <><Un x={20} y={-6} k={0.86} /><Un x={112} y={122} k={0.86} /></> : <Un x={45} y={50} />)}
             {exo.materiel === 'disque' && <DisqueDeFace kg={kg} />}

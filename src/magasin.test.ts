@@ -23,7 +23,7 @@ describe('anciennes sauvegardes', () => {
   it('reporte la barre des réglages dans chaque exercice à la barre', () => {
     const e = lireSauvegarde(ancien(15))!;
     const exos = e.plans[0].seances.flatMap((s) => s.exos);
-    expect(exos.filter((x) => x.barre !== undefined).map((x) => [x.id, x.barre])).toEqual([['dvp-couche', 15], ['tirage-barre', 15], ['squat', 15], ['mollets', 15]]);
+    expect(exos.filter((x) => x.barre !== undefined).map((x) => [x.id, x.barre])).toEqual([['dvp-couche', 15], ['squat', 15], ['mollets', 15]]);
     expect(e.enCours!.exos.filter((x) => x.exo.barre === 15).map((x) => x.exo.id)).toEqual(['squat', 'mollets']);
     expect(e.historique[0].exos.map((x) => x.barre)).toEqual([15, undefined]);
     expect(e.reglages).toEqual({ son: 'toujours', sonnerie: 'cloche', disques: [20, 10] });

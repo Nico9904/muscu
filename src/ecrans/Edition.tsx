@@ -4,7 +4,7 @@ import { BoutonSur } from '../composants/BoutonSur';
 import { ChoixBarre } from '../composants/ChoixBarre';
 import { Nombre } from '../composants/Nombre';
 import { couleurs } from '../composants/outils';
-import { decaler, duree, nombre, pasDeCharge } from '../logique';
+import { avecBarre, avecMateriel, decaler, duree, nombre, pasDeCharge } from '../logique';
 import { useEtat } from '../magasin';
 import { MATERIELS, MUSCLES, UNITES, barreDe, type Exo, type Materiel, type Muscle, type Unite } from '../plan';
 import { ChoixExo } from './ChoixExo';
@@ -80,11 +80,11 @@ export function Edition({ exo, no, pris, annuler, actions, supprimer }: Props) {
         <div className="reglage"><label htmlFor="muscle">Muscle</label>
           <select id="muscle" value={x.muscle} onChange={(e) => maj({ muscle: e.target.value as Muscle })}>{MUSCLES.map((m) => <option key={m}>{m}</option>)}</select></div>
         <div className="reglage"><label htmlFor="materiel">Matériel</label>
-          <select id="materiel" value={x.materiel} onChange={(e) => maj({ materiel: e.target.value as Materiel, paire: undefined })}>
+          <select id="materiel" value={x.materiel} onChange={(e) => setX({ ...avecMateriel(x, e.target.value as Materiel), paire: undefined })}>
             {Object.entries(MATERIELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select></div>
         {x.materiel === 'barre' && (
-          <div className="reglage"><span>Poids de la barre</span>
+          <div className="reglage"><span>Barre</span>
             <button className="petit-bouton" aria-haspopup="dialog" onClick={() => setChoixBarre(true)}>{barreDe(x) ? `${nombre(barreDe(x))} kg` : 'Non comptée'}</button></div>
         )}
         {x.materiel === 'haltere' && (
@@ -95,7 +95,8 @@ export function Edition({ exo, no, pris, annuler, actions, supprimer }: Props) {
           <select id="unite" value={x.unite} onChange={(e) => maj({ unite: e.target.value as Unite })}>{Object.entries(UNITES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         {supprimer && <BoutonSur className="petit-bouton" confirmer="Oui, enlever de la séance" onClick={supprimer}>Enlever de la séance</BoutonSur>}
       </div>
-      {choixBarre && <ChoixBarre exo={x.nom} valeur={barreDe(x)} changer={(barre) => maj({ barre })} fermer={() => setChoixBarre(false)} />}
+      {choixBarre && <ChoixBarre exo={x} kg={x.series[0].kg} fermer={() => setChoixBarre(false)}
+        changer={(c) => setX({ ...avecBarre(x, c), ...('fixe' in c ? { series: x.series.map((s) => ({ ...s, kg: c.fixe })) } : {}) })} />}
       <div className="pied colle">
         {actions.map((a, i) => (
           <button key={a.texte} className={`gros-bouton ${i ? 'gris' : 'couleur'}`} disabled={!x.nom.trim()} onClick={() => a.faire({ ...x, nom: x.nom.trim() })}>{a.texte}</button>

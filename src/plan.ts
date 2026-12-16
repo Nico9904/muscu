@@ -9,6 +9,7 @@ export type Muscle = (typeof MUSCLES)[number];
 /** Le matériel décide du dessin affiché pendant la séance. */
 export const MATERIELS = {
   barre: 'Barre et disques',
+  fixe: 'Barre toute faite',
   pile: 'Machine ou poulie',
   haltere: 'Haltère',
   disque: 'Disque tenu',
@@ -32,7 +33,7 @@ export type Exo = {
   series: Serie[];
   /** Un haltère dans chaque main : kg est le poids d'un seul. */
   paire?: boolean;
-  /** Poids de la barre vide, pour un exercice à la barre. Sans précision : 20 kg. */
+  /** Poids de la barre vide, pour un exercice avec barre et disques. Sans précision : 20 kg. */
   barre?: number;
 };
 export const barreDe = (e: { barre?: number }) => e.barre ?? 20;
@@ -59,7 +60,7 @@ export const PLAN_DE_DEPART: Seance[] = [
       exo('butterfly', 'Butterfly', 'Pectoraux', 'pile', 75, x3(12, 56.5)),
       exo('dvp-incline', 'Développé incliné', 'Pectoraux', 'haltere', 75, x3(10, 24), { paire: true }),
       exo('pull-over', 'Pull over', 'Pectoraux', 'haltere', 75, x3(10, 28)),
-      exo('tirage-barre', 'Tirage barre', 'Biceps', 'barre', 90, x3(12, 30)),
+      exo('tirage-barre', 'Tirage barre', 'Biceps', 'fixe', 90, x3(12, 30)),
       exo('flexion-assis', 'Flexion assis', 'Biceps', 'pile', 75, serie([12, 10, 8], [39, 46, 53])),
       exo('curl-marteau', 'Curl marteau', 'Biceps', 'haltere', 60, x3(12, 12), { paire: true }),
       exo('gainage', 'Gainage 3 faces', 'Abdominaux', 'corps', 30, x3(45, 0), { unite: 's' })

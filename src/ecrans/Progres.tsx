@@ -38,7 +38,7 @@ export function Progres({ ouvrirBilan }: { ouvrirBilan: (id: string) => void }) 
   const dernier = vus[vus.length - 1];
   const enKg = dernier.e.series.some((s) => s.kg > 0);
   const unite = enKg ? ' kg' : uniteCourte(dernier.e.unite) || ' reps';
-  const barre = enKg && dernier.e.materiel === 'barre';
+  const barre = enKg && vus.every((p) => p.e.materiel === 'barre');
   const haut = Math.max(...vus.map((p) => p.v));
   const hautDisques = Math.max(1, ...vus.map((p) => (p.v - barreDe(p.e)) / 2));
   const ecart = dernier.v - vus[0].v;

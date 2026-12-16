@@ -6,12 +6,14 @@ import { Nombre } from '../composants/Nombre';
 import { couleurs, useEcranAllume, useMaintenant } from '../composants/outils';
 import { preparerSon, sonner } from '../composants/son';
 import {
-  PREPARATION, aFaire, annulerSerie, changerBarre, chargeMini, derniereFois, duree, minutes, nombre, pasDeCharge, pluriel, regler, remplacerExo, reporterCharges, serieTexte,
-  terminer, uniteCourte, validerSerie, type Compteur, type EnCours
+  PREPARATION, aFaire, annulerSerie, avecBarre, changerBarre, chargeMini, derniereFois, duree, minutes, nombre, pasDeCharge, pluriel, regler, remplacerExo, reporterCharges, serieTexte,
+  terminer, uniteCourte, validerSerie, type ChoixDeBarre, type Compteur, type EnCours
 } from '../logique';
 import { changer, changerEnCours, changerSeances, lire, useEtat } from '../magasin';
 import { UNITES, barreDe, type Exo, type Serie } from '../plan';
 import { Edition } from './Edition';
+
+const aLaBarre = (e: Exo) => e.materiel === 'barre' || e.materiel === 'fixe';
 
 type Props = { quitter: () => void; finir: (bilanId: string | null) => void };
 
@@ -54,9 +56,9 @@ export function EcranSeance({ quitter, finir }: Props) {
     ? changerSerie({ reps: Math.max(1, serie.reps + sens * pasReps) })
     : changerSerie({ kg: Math.max(Math.min(chargeMini(exo), serie.kg), serie.kg + sens * pasKg) });
   // La barre appartient à l'exercice : on la retient aussi dans le plan.
-  const prendreBarre = (barre: number) => {
-    changerEnCours((x) => changerBarre(x, barre));
-    changerSeances((l) => l.map((s) => (s.id === ec.seanceId ? { ...s, exos: s.exos.map((y) => (y.id === exo.id ? { ...y, barre } : y)) } : s)));
+  const prendreBarre = (choix: ChoixDeBarre) => {
+    changerEnCours((x) => changerBarre(x, choix));
+    changerSeances((l) => l.map((s) => (s.id === ec.seanceId ? { ...s, exos: s.exos.map((y) => (y.id === exo.id ? avecBarre(y, choix) : y)) } : s)));
   };
 
   if (edition) {
@@ -105,7 +107,11 @@ export function EcranSeance({ quitter, finir }: Props) {
 
       <section className="visuel">
         <Charge exo={exo} kg={serie.kg} dispo={reglages.disques} />
-        {exo.materiel === 'barre' && <button className="barre-choix" aria-haspopup="dialog" onClick={() => setChoixBarre(true)}>{barreDe(exo) ? `Barre de ${nombre(barreDe(exo))} kg` : 'Barre non comptée'}<Chevron bas /></button>}
+        {aLaBarre(exo) && (
+          <button className="barre-choix" aria-haspopup="dialog" onClick={() => setChoixBarre(true)}>
+            {exo.materiel === 'fixe' ? 'Changer de barre' : barreDe(exo) ? `Barre de ${nombre(barreDe(exo))} kg` : 'Barre non comptée'}<Chevron bas />
+          </button>
+        )}
         {avant && <p className="avant">Dernière fois : {avant.exo.series.map((s) => serieTexte(s, exo.unite)).filter((t, i, l) => l.indexOf(t) === i).join(', ')}</p>}
       </section>
 
@@ -132,7 +138,7 @@ export function EcranSeance({ quitter, finir }: Props) {
 
       {ec.chrono && <Chrono ec={ec} compteur={ec.chrono} valider={valider} />}
       {ec.repos && <Repos ec={ec} compteur={ec.repos} />}
-      {choixBarre && <ChoixBarre exo={exo.nom} valeur={barreDe(exo)} changer={prendreBarre} fermer={() => setChoixBarre(false)} />}
+      {choixBarre && <ChoixBarre exo={exo} kg={serie.kg} changer={prendreBarre} fermer={() => setChoixBarre(false)} />}
       {liste && <Liste ec={ec} fermer={() => setListe(false)} cloturer={cloturer} />}
     </div>
   );
@@ -180,7 +186,7 @@ function Repos({ ec, compteur }: { ec: EnCours; compteur: Compteur }) {
       <div className="ensuite">
         <p>Ensuite</p>
         <p className="ensuite-nom">{exo.nom}<br />{serieTexte(serie, exo.unite)}</p>
-        {exo.materiel === 'barre' && <Charge exo={exo} kg={serie.kg} dispo={reglages.disques} />}
+        {aLaBarre(exo) && <Charge exo={exo} kg={serie.kg} dispo={reglages.disques} />}
       </div>
       <div className="deux">
         <button className="gros-bouton fonce" onClick={() => {

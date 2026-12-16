@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DISQUES, DISQUES_COURANTS, changerBarre, aFaire, annulerSerie, decaler, demarrer, disquesParCote, dureeEstimee, milliers, nbSeries, prochaineSeance, records, regler, remplacerExo, reporterCharges,
+  DISQUES, DISQUES_COURANTS, changerBarre, aFaire, annulerSerie, avecBarre, decaler, demarrer, disquesParCote, dureeEstimee, milliers, nbSeries, prochaineSeance, records, regler, remplacerExo, reporterCharges,
   serieTexte, terminer, tonnage, validerSerie, type EnCours
 } from './logique';
 import { PLAN_DE_DEPART as PLAN } from './plan';
@@ -103,17 +103,45 @@ it('décale toutes les charges d’un cran sans passer sous zéro', () => {
 
 describe('une barre par exercice', () => {
   it('recalcule les disques sans changer la charge', () => {
-    const ec = changerBarre(demarrer(PLAN[0], 0), 10);
+    const ec = changerBarre(demarrer(PLAN[0], 0), { barre: 10 });
     expect([ec.exos[0].exo.barre, ec.exos[0].series[0].kg, ec.exos[4].exo.barre]).toEqual([10, 55, undefined]);
     expect(disquesParCote(55, 10, DISQUES_COURANTS).disques).toEqual([20, 2.5]);
   });
   it('se retrouve dans le bilan, pour les progrès', () => {
-    expect(terminer(validerSerie(changerBarre(demarrer(PLAN[0], 0), 15), 0), 1)!.exos[0].barre).toBe(15);
+    expect(terminer(validerSerie(changerBarre(demarrer(PLAN[0], 0), { barre: 15 }), 0), 1)!.exos[0].barre).toBe(15);
     expect(terminer(validerSerie(demarrer(PLAN[1], 0), 0), 1)!.exos[0].barre).toBeUndefined();
   });
   it('utilise le disque de 30 kg seulement si la salle en a', () => {
     expect(disquesParCote(100, 20, DISQUES_COURANTS).disques).toEqual([25, 15]);
     expect(disquesParCote(100, 20, DISQUES).disques).toEqual([30, 10]);
+  });
+});
+
+describe('barres toutes faites', () => {
+  const curl = { ...PLAN[0].exos[4], materiel: 'barre' as const };
+  const enCours = (kg: number[]) => demarrer({ id: 's', nom: 'S', exos: [{ ...curl, series: kg.map((k) => ({ reps: 10, kg: k })) }] }, 0);
+  const kilos = (ec: ReturnType<typeof enCours>) => ec.exos[0].series.map((s) => s.kg);
+  it('donne sa charge à la série et aux suivantes prévues pareil', () => {
+    const ec = changerBarre(enCours([27.5, 27.5, 27.5]), { fixe: 30 });
+    expect([ec.exos[0].exo.materiel, kilos(ec)]).toEqual(['fixe', [30, 30, 30]]);
+    expect(kilos(changerBarre(ec, { fixe: 25 }))).toEqual([25, 25, 25]);
+  });
+  it('garde la pyramide et les séries déjà faites', () => {
+    expect(kilos(changerBarre(enCours([20, 26, 31]), { fixe: 15 }))).toEqual([15, 25, 30]);
+    expect(kilos(changerBarre(validerSerie(enCours([22.5, 22.5, 22.5]), 0), { fixe: 20 }))).toEqual([22.5, 20, 20]);
+  });
+  it('revient à une barre avec des disques sans changer la charge', () => {
+    const ec = changerBarre(changerBarre(enCours([30, 30]), { fixe: 30 }), { barre: 10 });
+    expect([ec.exos[0].exo.materiel, ec.exos[0].exo.barre, kilos(ec)]).toEqual(['barre', 10, [30, 30]]);
+  });
+  it('passe d’une barre à l’autre, de 5 en 5, sans descendre sous la plus légère', () => {
+    const fixe = avecBarre({ ...curl, series: [{ reps: 10, kg: 15 }] }, { fixe: 15 });
+    expect(decaler(fixe, 1).series[0].kg).toBe(20);
+    expect(decaler(decaler(fixe, -1), -1).series[0].kg).toBe(10);
+  });
+  it('ne note pas de poids à vide dans le bilan', () => {
+    const fait = terminer(validerSerie(changerBarre(enCours([30]), { fixe: 30 }), 0), 1)!.exos[0];
+    expect([fait.materiel, fait.barre, fait.series]).toEqual(['fixe', undefined, [{ reps: 10, kg: 30 }]]);
   });
 });
 

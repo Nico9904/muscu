@@ -36,9 +36,26 @@ export function disquesParCote(kg: number, barre: number, dispo: readonly number
   return { disques, manque: Math.max(0, Math.round(reste * 2 * 100) / 100) };
 }
 
-export const pasDeCharge = (m: Materiel) => (m === 'haltere' ? 2 : 2.5);
-/** On ne descend pas sous la barre vide. */
-export const chargeMini = (e: Pick<Exo, 'materiel' | 'barre'>) => (e.materiel === 'barre' ? barreDe(e) : 0);
+/** Les barres toutes faites : on prend celle du bon poids, sans y mettre de disque. */
+export const BARRES_FIXES = [10, 15, 20, 25, 30] as const;
+const PAS_FIXE = 5;
+
+export const pasDeCharge = (m: Materiel) => (m === 'haltere' ? 2 : m === 'fixe' ? PAS_FIXE : 2.5);
+/** On ne descend pas sous la barre vide, ni sous la plus légère des barres toutes faites. */
+export const chargeMini = (e: Pick<Exo, 'materiel' | 'barre'>) =>
+  (e.materiel === 'barre' ? barreDe(e) : e.materiel === 'fixe' ? BARRES_FIXES[0] : 0);
+
+/** Change le matériel. Vers une barre toute faite, chaque charge prend la barre la plus proche. */
+export function avecMateriel<T extends { materiel: Materiel; series: Serie[] }>(x: T, materiel: Materiel): T {
+  if (materiel !== 'fixe' || x.materiel === 'fixe') return { ...x, materiel };
+  return { ...x, materiel, series: x.series.map((s) => ({ ...s, kg: barreLaPlusProche(s.kg) })) };
+}
+const barreLaPlusProche = (kg: number) => Math.max(BARRES_FIXES[0], Math.round(kg / PAS_FIXE) * PAS_FIXE);
+
+/** Une barre à charger, donnée par son poids à vide, ou une barre toute faite, donnée par son poids. */
+export type ChoixDeBarre = { barre: number } | { fixe: number };
+export const avecBarre = (x: Exo, choix: ChoixDeBarre): Exo =>
+  ('fixe' in choix ? avecMateriel(x, 'fixe') : { ...avecMateriel(x, 'barre'), barre: choix.barre });
 
 /** Monte ou descend toutes les séries d'un coup, d'un cran. Une pyramide garde ses écarts. */
 export function decaler(exo: Exo, sens: 1 | -1): Exo {
@@ -190,9 +207,18 @@ export function remplacerExo(ec: EnCours, exo: Exo): EnCours {
   return { ...ec, exos: remplacer(ec.exos, ec.e, { exo, series }), s: Math.min(faites.length, series.length - 1) };
 }
 
-/** Change la barre de l'exercice affiché : la charge totale reste la même. */
-export const changerBarre = (ec: EnCours, barre: number): EnCours =>
-  ({ ...ec, exos: remplacer(ec.exos, ec.e, { ...ec.exos[ec.e], exo: { ...ec.exos[ec.e].exo, barre } }) });
+/**
+ * Change la barre de l'exercice affiché. Avec des disques, la charge totale reste la même ;
+ * une barre toute faite donne sa charge à la série affichée et aux suivantes prévues pareil.
+ */
+export function changerBarre(ec: EnCours, choix: ChoixDeBarre): EnCours {
+  const { exo, series } = ec.exos[ec.e];
+  const neuf = avecBarre(exo, choix);
+  if (!('fixe' in choix)) return { ...ec, exos: remplacer(ec.exos, ec.e, { exo: neuf, series }) };
+  const proches = avecMateriel({ materiel: exo.materiel, series }, 'fixe').series;
+  const ajustees = series.map((s, i) => (s.faite ? s : { ...s, kg: proches[i].kg }));
+  return regler({ ...ec, exos: remplacer(ec.exos, ec.e, { exo: neuf, series: ajustees }) }, { kg: choix.fixe });
+}
 
 export const annulerSerie = (ec: EnCours): EnCours => avecSerie(ec, ec.e, ec.s, { faite: false });
 
