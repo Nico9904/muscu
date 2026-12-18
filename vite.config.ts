@@ -38,4 +38,8 @@ self.addEventListener('fetch', (e) => {
 }
 
 // Chemins relatifs : l'appli marche à la racine d'un site comme dans un sous-dossier.
-export default defineConfig({ base: './', plugins: [react(), horsLigne()] });
+export default defineConfig({
+  base: './',
+  define: { __VERSION__: JSON.stringify(new Date().toISOString()) },
+  plugins: [react(), horsLigne()]
+});

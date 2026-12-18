@@ -5,6 +5,7 @@ import { essayerSon, type ModeSon, type ReglageSon } from '../composants/son';
 import { SONNERIES, type Sonnerie } from '../composants/sonneries';
 import { DISQUES, nombre, pluriel } from '../logique';
 import { changer, lire, lireSauvegarde, toutEffacer, useEtat, type Reglages } from '../magasin';
+import { VERSION } from '../miseAJour';
 
 const SONS: [ModeSon, string, string][] = [
   ['toujours', 'Même en silencieux', 'Met en pause la musique des autres applis.'],
@@ -102,6 +103,7 @@ export function EcranReglages() {
         <input ref={fichier} type="file" accept="application/json,.json" hidden onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ''; }} />
         <BoutonSur className="petit-bouton" confirmer="Oui, effacer plan et historique" onClick={() => { toutEffacer(); setMessage('L’appli est revenue au plan de départ.'); }}>Tout effacer</BoutonSur>
         {message && <p role="status"><b>{message}</b></p>}
+        <p className="note">Version du {VERSION.toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.</p>
       </div>
     </div>
   );

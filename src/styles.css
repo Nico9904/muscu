@@ -28,6 +28,8 @@ ul { list-style: none; padding: 0; }
 
 .appli { height: 100%; display: flex; flex-direction: column; }
 .appli > main { flex: 1; min-height: 0; overflow-y: auto; }
+.maj { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 20px; background: #111; color: #fff; font-weight: 600; }
+.maj b { padding: 5px 14px; border-radius: 16px; background: #fff; color: #111; }
 .onglets { display: flex; border-top: 1px solid #dadada; padding: 6px 8px calc(6px + var(--sous)); background: #fff; }
 .onglets button { flex: 1; min-height: 46px; font-size: 14px; color: var(--doux); }
 .onglets [aria-current] { font-weight: 800; color: var(--texte); }

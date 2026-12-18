@@ -6,12 +6,14 @@ import { Progres } from './ecrans/Progres';
 import { EcranReglages } from './ecrans/Reglages';
 import { EcranSeance } from './ecrans/Seance';
 import { useEtat } from './magasin';
+import { useNouvelleVersion } from './miseAJour';
 
 const ONGLETS = [['accueil', 'Séances'], ['progres', 'Progrès'], ['plan', 'Plan'], ['reglages', 'Réglages']] as const;
 type Onglet = (typeof ONGLETS)[number][0];
 
 export function App() {
   const { enCours, historique } = useEtat();
+  const nouvelle = useNouvelleVersion();
   const [onglet, setOnglet] = useState<Onglet>('accueil');
   const [noPlan, setNoPlan] = useState(0); // séance à ouvrir dans l'onglet Plan
   const [seance, setSeance] = useState(enCours !== null); // une séance interrompue se rouvre toute seule
@@ -31,6 +33,8 @@ export function App() {
         {onglet === 'plan' && <EcranPlan depart={noPlan} />}
         {onglet === 'reglages' && <EcranReglages />}
       </main>
+      {/* Pas dans l'onglet Plan : recharger y perdrait une modification en cours. */}
+      {nouvelle && onglet !== 'plan' && <button className="maj" onClick={() => location.reload()}>Nouvelle version prête<b>Installer</b></button>}
       <nav className="onglets">
         {ONGLETS.map(([id, nom]) => (
           <button key={id} aria-current={onglet === id ? 'page' : undefined} onClick={() => { setNoPlan(0); setOnglet(id); }}>{nom}</button>
