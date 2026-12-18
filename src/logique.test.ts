@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DISQUES, DISQUES_COURANTS, changerBarre, aFaire, annulerSerie, avecBarre, decaler, demarrer, disquesParCote, dureeEstimee, milliers, nbSeries, prochaineSeance, records, regler, remplacerExo, reporterCharges,
+  DISQUES, DISQUES_COURANTS, changerBarre, aFaire, annulerSerie, avancement, avecBarre, changerPas, pasDe, decaler, demarrer, disquesParCote, dureeEstimee, milliers, nbSeries, prochaineSeance, records, regler, remplacerExo, reporterCharges,
   serieTexte, terminer, tonnage, validerSerie, type EnCours
 } from './logique';
 import { PLAN_DE_DEPART as PLAN } from './plan';
@@ -143,6 +143,22 @@ describe('barres toutes faites', () => {
     const fait = terminer(validerSerie(changerBarre(enCours([30]), { fixe: 30 }), 0), 1)!.exos[0];
     expect([fait.materiel, fait.barre, fait.series]).toEqual(['fixe', undefined, [{ reps: 10, kg: 30 }]]);
   });
+});
+
+describe('pas des boutons', () => {
+  it('va de 1 en 1 kg sur les appareils, et suit le pas choisi', () => {
+    const butterfly = PLAN[0].exos[1];
+    expect(decaler(butterfly, 1).series[0].kg).toBe(57.5);
+    expect(decaler({ ...butterfly, pas: 0.5 }, -1).series[0].kg).toBe(56);
+    const ec = changerPas({ ...demarrer(PLAN[0], 0), e: 1 }, 0.5);
+    expect([pasDe(ec.exos[1].exo), pasDe(ec.exos[0].exo), pasDe(ec.exos[2].exo)]).toEqual([0.5, 2.5, 2]);
+  });
+});
+
+it('dit où en est la séance', () => {
+  let ec = demarrer(PLAN[0], 0);
+  for (let i = 0; i < 5; i++) ec = validerSerie(ec, 0);
+  expect(avancement(ec)).toEqual({ parts: [1, 1 / 3, 0, 0, 0, 0, 0, 0], finis: 1, faites: 5, series: 25 });
 });
 
 describe('historique', () => {

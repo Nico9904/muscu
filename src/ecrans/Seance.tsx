@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BoutonSur } from '../composants/BoutonSur';
 import { Charge } from '../composants/Charge';
 import { ChoixBarre } from '../composants/ChoixBarre';
 import { Nombre } from '../composants/Nombre';
 import { couleurs, useEcranAllume, useMaintenant } from '../composants/outils';
-import { preparerSon, sonner } from '../composants/son';
+import { armer, desarmer, etatSon, prechauffer, sonner, vaSonner } from '../composants/son';
 import {
-  PREPARATION, aFaire, annulerSerie, avecBarre, changerBarre, chargeMini, derniereFois, duree, minutes, nombre, pasDeCharge, pluriel, regler, remplacerExo, reporterCharges, serieTexte,
+  PAS, PREPARATION, aFaire, annulerSerie, avancement, avecBarre, changerBarre, changerPas, chargeMini, derniereFois, duree, minutes, nombre, pasDe, pluriel, regler, remplacerExo, reporterCharges, serieTexte,
   terminer, uniteCourte, validerSerie, type ChoixDeBarre, type Compteur, type EnCours
 } from '../logique';
 import { changer, changerEnCours, changerSeances, lire, useEtat } from '../magasin';
@@ -23,7 +23,9 @@ export function EcranSeance({ quitter, finir }: Props) {
   const [liste, setListe] = useState(false);
   const [edition, setEdition] = useState(false);
   const [choixBarre, setChoixBarre] = useState(false);
+  const [choixPas, setChoixPas] = useState(false);
   useEcranAllume();
+  useEffect(() => { prechauffer(reglages.sonnerie); }, [reglages.sonnerie]);
 
   const { exo, series } = ec.exos[ec.e];
   const serie = series[ec.s];
@@ -32,6 +34,7 @@ export function EcranSeance({ quitter, finir }: Props) {
   const changerSerie = (p: Partial<Serie>) => changerEnCours((x) => regler(x, p));
 
   const cloturer = () => {
+    desarmer();
     const bilan = terminer(lire().enCours!, Date.now());
     changer((e) => ({
       ...e, enCours: null,
@@ -39,19 +42,22 @@ export function EcranSeance({ quitter, finir }: Props) {
     }));
     finir(bilan?.id ?? null);
   };
-  const valider = () => {
-    preparerSon(reglages);
+  // `geste` : on vient de toucher l'écran, seul moment où iOS laisse repartir le son.
+  const valider = (geste: boolean) => {
+    desarmer();
     changerEnCours((x) => validerSerie(x, Date.now()));
-    if (!aFaire(lire().enCours!)) cloturer();
+    const suite = lire().enCours!;
+    if (!aFaire(suite)) return cloturer();
+    if (suite.repos) armer(reglages, suite.repos.total, geste);
   };
   const agir = () => {
-    if (exo.unite !== 's') return valider();
-    preparerSon(reglages);
+    if (exo.unite !== 's') return valider(true);
+    armer(reglages, PREPARATION + serie.reps, true);
     changerEnCours((x) => ({ ...x, chrono: { fin: Date.now() + (PREPARATION + serie.reps) * 1000, total: serie.reps } }));
   };
 
   const pasReps = exo.unite === 's' ? 5 : 1;
-  const pasKg = pasDeCharge(exo.materiel);
+  const pasKg = pasDe(exo);
   const monter = (sens: 1 | -1) => auCorps
     ? changerSerie({ reps: Math.max(1, serie.reps + sens * pasReps) })
     : changerSerie({ kg: Math.max(Math.min(chargeMini(exo), serie.kg), serie.kg + sens * pasKg) });
@@ -59,6 +65,11 @@ export function EcranSeance({ quitter, finir }: Props) {
   const prendreBarre = (choix: ChoixDeBarre) => {
     changerEnCours((x) => changerBarre(x, choix));
     changerSeances((l) => l.map((s) => (s.id === ec.seanceId ? { ...s, exos: s.exos.map((y) => (y.id === exo.id ? avecBarre(y, choix) : y)) } : s)));
+  };
+
+  const prendrePas = (pas: number) => {
+    changerEnCours((x) => changerPas(x, pas));
+    changerSeances((l) => l.map((s) => (s.id === ec.seanceId ? { ...s, exos: s.exos.map((y) => (y.id === exo.id ? { ...y, pas } : y)) } : s)));
   };
 
   if (edition) {
@@ -82,8 +93,9 @@ export function EcranSeance({ quitter, finir }: Props) {
       <header className="seance-haut">
         <div className="seance-nav">
           <button onClick={quitter}><Chevron />Séances</button>
-          <button onClick={() => setListe(true)} aria-haspopup="dialog">Exercice {ec.e + 1} sur {ec.exos.length}<Chevron bas /></button>
+          <button onClick={() => setListe(true)} aria-haspopup="dialog" aria-label="Liste des exercices">Liste<Chevron bas /></button>
         </div>
+        <Avancement ec={ec} />
         <h1 className={exo.nom.length > 20 ? 'long' : undefined}>{exo.nom}</h1>
         <div className="sous-titre"><p>{exo.muscle}, repos {duree(exo.repos)}</p><button onClick={() => setEdition(true)}>Modifier</button></div>
         <div className="charge-ligne">
@@ -96,6 +108,7 @@ export function EcranSeance({ quitter, finir }: Props) {
           </label>
           <button className="rond" aria-label={auCorps ? 'Plus' : `Ajouter ${nombre(pasKg)} kg`} onClick={() => monter(1)}>+</button>
         </div>
+        {!auCorps && <button className="pas-choix" aria-haspopup="dialog" onClick={() => setChoixPas(true)}>de {nombre(pasKg)} en {nombre(pasKg)} kg<Chevron bas /></button>}
         {!auCorps && (
           <div className="reps-ligne">
             <button aria-label="Une répétition de moins" onClick={() => changerSerie({ reps: Math.max(1, serie.reps - pasReps) })}>−</button>
@@ -139,6 +152,7 @@ export function EcranSeance({ quitter, finir }: Props) {
       {ec.chrono && <Chrono ec={ec} compteur={ec.chrono} valider={valider} />}
       {ec.repos && <Repos ec={ec} compteur={ec.repos} />}
       {choixBarre && <ChoixBarre exo={exo} kg={serie.kg} changer={prendreBarre} fermer={() => setChoixBarre(false)} />}
+      {choixPas && <ChoixPas exo={exo} changer={prendrePas} fermer={() => setChoixPas(false)} />}
       {liste && <Liste ec={ec} fermer={() => setListe(false)} cloturer={cloturer} />}
     </div>
   );
@@ -174,24 +188,26 @@ function Anneau({ part, texte }: { part: number; texte: string }) {
 function Repos({ ec, compteur }: { ec: EnCours; compteur: Compteur }) {
   const { reglages } = useEtat();
   // Retour dans l'appli longtemps après la fin : inutile de sonner.
-  const reste = useFin(compteur, (retard) => { if (retard < 2000) void sonner(reglages); });
+  const reste = useFin(compteur, (retard) => { if (retard < 2000 && !vaSonner()) void sonner(reglages); });
   const fini = reste <= 0;
   const { exo, series } = ec.exos[ec.e];
   const serie = series[ec.s];
-  const fermer = () => changerEnCours((x) => ({ ...x, repos: null }));
+  const fermer = () => { desarmer(); changerEnCours((x) => ({ ...x, repos: null })); };
   return (
     <div className={fini ? 'plein fini' : 'plein'} role="dialog" aria-label="Repos">
       <h2>{fini ? 'C’est reparti' : 'Repos'}</h2>
       <Anneau part={reste / compteur.total} texte={fini ? `+${minutes(-reste)}` : minutes(Math.ceil(reste))} />
+      <EtatSon reste={reste} />
       <div className="ensuite">
         <p>Ensuite</p>
         <p className="ensuite-nom">{exo.nom}<br />{serieTexte(serie, exo.unite)}</p>
         {aLaBarre(exo) && <Charge exo={exo} kg={serie.kg} dispo={reglages.disques} />}
       </div>
+      <Avancement ec={ec} texte={resteAFaire(ec)} />
       <div className="deux">
         <button className="gros-bouton fonce" onClick={() => {
-          preparerSon(reglages);
           changerEnCours((x) => x.repos ? { ...x, repos: { fin: Math.max(x.repos.fin, Date.now()) + 15000, total: Math.max(x.repos.total, Math.ceil(Math.max(0, reste)) + 15) } } : x);
+          armer(reglages, Math.max(0, reste) + 15, true);
         }}>+ 15 s</button>
         <button className="gros-bouton clair large" onClick={fermer}>{fini ? 'Série suivante' : 'Passer'}</button>
       </div>
@@ -199,9 +215,9 @@ function Repos({ ec, compteur }: { ec: EnCours; compteur: Compteur }) {
   );
 }
 
-function Chrono({ ec, compteur, valider }: { ec: EnCours; compteur: Compteur; valider: () => void }) {
+function Chrono({ ec, compteur, valider }: { ec: EnCours; compteur: Compteur; valider: (geste: boolean) => void }) {
   const { reglages } = useEtat();
-  const reste = useFin(compteur, (retard) => { if (retard < 2000) void sonner(reglages); valider(); });
+  const reste = useFin(compteur, (retard) => { if (retard < 2000 && !vaSonner()) void sonner(reglages); valider(false); });
   const pret = reste <= compteur.total;
   return (
     <div className="plein" role="dialog" aria-label="Chronomètre">
@@ -209,8 +225,8 @@ function Chrono({ ec, compteur, valider }: { ec: EnCours; compteur: Compteur; va
       <Anneau part={pret ? reste / compteur.total : 1} texte={pret ? minutes(Math.ceil(Math.max(0, reste))) : String(Math.ceil(reste - compteur.total))} />
       <div className="ensuite"><p className="ensuite-nom">{ec.exos[ec.e].exo.nom}<br />série {ec.s + 1} sur {ec.exos[ec.e].series.length}</p></div>
       <div className="deux">
-        <button className="gros-bouton fonce" onClick={() => changerEnCours((x) => ({ ...x, chrono: null }))}>Annuler</button>
-        <button className="gros-bouton clair large" onClick={valider}>Série terminée</button>
+        <button className="gros-bouton fonce" onClick={() => { desarmer(); changerEnCours((x) => ({ ...x, chrono: null })); }}>Annuler</button>
+        <button className="gros-bouton clair large" onClick={() => valider(true)}>Série terminée</button>
       </div>
     </div>
   );
@@ -244,6 +260,59 @@ function Liste({ ec, fermer, cloturer }: { ec: EnCours; fermer: () => void; clot
   );
 }
 
+/** Une case par exercice, remplie au fil des séries. */
+function Avancement({ ec, texte }: { ec: EnCours; texte?: string }) {
+  const { parts, finis, faites, series } = avancement(ec);
+  return (
+    <div className="avancement">
+      <div className="cases" aria-hidden="true">
+        {parts.map((p, i) => <i key={i} className={i === ec.e ? 'ici' : undefined} style={{ '--p': `${Math.round(p * 100)}%` } as CSSProperties} />)}
+      </div>
+      <p>{texte ?? `${finis} ${finis > 1 ? 'exercices finis' : 'exercice fini'} sur ${parts.length} · ${pluriel(faites, 'série')} sur ${series}`}</p>
+    </div>
+  );
+}
+
+/** Pendant le repos : ce qui reste après l'exercice qui vient. */
+function resteAFaire(ec: EnCours) {
+  const n = avancement(ec).parts.filter((p, i) => p < 1 && i !== ec.e).length;
+  return n ? `Encore ${pluriel(n, 'exercice')} après celui-ci` : 'Dernier exercice de la séance';
+}
+
+/** Dit si la sonnerie partira à la fin du repos, et permet de la remettre si l'iPhone l'a coupée. */
+function EtatSon({ reste }: { reste: number }) {
+  const { reglages } = useEtat();
+  if (reglages.son === 'non' || reste <= 0) return null;
+  const etat = etatSon();
+  if (etat === 'pret') return <p className="son-pret"><Cloche />Son prêt pour la fin du repos</p>;
+  return (
+    <button className="son-coupe" onClick={() => armer(reglages, reste, true)}>
+      <b>{etat === 'coupe' ? 'Son coupé par l’iPhone' : 'Son pas encore prêt'}</b>Touche ici pour le remettre.
+    </button>
+  );
+}
+
+function ChoixPas({ exo, changer, fermer }: { exo: Exo; changer: (pas: number) => void; fermer: () => void }) {
+  const actuel = pasDe(exo);
+  return (
+    <div className="voile" onClick={fermer}>
+      <div className="feuille" role="dialog" aria-label={`Pas des boutons pour ${exo.nom}`} onClick={(e) => e.stopPropagation()}>
+        <div className="feuille-titre"><h2>Pas de − et +</h2><button onClick={fermer}>Fermer</button></div>
+        <p className="note">Pour {exo.nom}, retenu pour les prochaines fois.</p>
+        <div className="fixes">
+          {PAS.map((p) => (
+            <button key={p} aria-pressed={p === actuel} aria-label={`De ${nombre(p)} en ${nombre(p)} kg`} onClick={() => { changer(p); fermer(); }}>{nombre(p)}<small>kg</small></button>
+          ))}
+        </div>
+        <p className="note">Pour un poids précis, comme 56,5, touche le grand chiffre et tape-le.</p>
+      </div>
+    </div>
+  );
+}
+
+const Cloche = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11L4 11ZM6.5 14a1.6 1.6 0 0 0 3 0" /></svg>
+);
 const Chevron = ({ bas = false }) => (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
     <path d={bas ? 'M3 6 L9 12 L15 6' : 'M11 2 L4 9 L11 16'} />

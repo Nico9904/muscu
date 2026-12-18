@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { BoutonSur } from '../composants/BoutonSur';
 import { COULEUR_DISQUE } from '../composants/Charge';
-import { preparerSon, sonner, type ModeSon, type ReglageSon } from '../composants/son';
+import { essayerSon, type ModeSon, type ReglageSon } from '../composants/son';
 import { SONNERIES, type Sonnerie } from '../composants/sonneries';
 import { DISQUES, nombre, pluriel } from '../logique';
 import { changer, lire, lireSauvegarde, toutEffacer, useEtat, type Reglages } from '../magasin';
@@ -24,8 +24,7 @@ export function EcranReglages() {
     const choix = { ...reglages, ...p };
     maj(p);
     if (choix.son === 'non') return setEssai('');
-    preparerSon(choix);
-    setEssai(!await sonner(choix) ? 'Le téléphone a bloqué le son. Touche encore une fois la sonnerie.'
+    setEssai(!await essayerSon(choix) ? 'Le téléphone a bloqué le son. Touche encore une fois la sonnerie.'
       : choix.son === 'musique' ? 'Rien entendu ? Monte le volume et enlève le mode silencieux, ou choisis « Même en silencieux ».'
         : 'Rien entendu ? Monte le volume.');
   };

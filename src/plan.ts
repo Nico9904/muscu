@@ -35,6 +35,8 @@ export type Exo = {
   paire?: boolean;
   /** Poids de la barre vide, pour un exercice avec barre et disques. Sans précision : 20 kg. */
   barre?: number;
+  /** Pas des boutons − et +, en kg. Sans précision : selon le matériel. */
+  pas?: number;
 };
 export const barreDe = (e: { barre?: number }) => e.barre ?? 20;
 

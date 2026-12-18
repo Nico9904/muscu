@@ -40,7 +40,11 @@ export function disquesParCote(kg: number, barre: number, dispo: readonly number
 export const BARRES_FIXES = [10, 15, 20, 25, 30] as const;
 const PAS_FIXE = 5;
 
-export const pasDeCharge = (m: Materiel) => (m === 'haltere' ? 2 : m === 'fixe' ? PAS_FIXE : 2.5);
+/** Les pas proposés pour les boutons − et +. */
+export const PAS = [0.5, 1, 2, 2.5, 5] as const;
+export const pasDeCharge = (m: Materiel) => (m === 'haltere' ? 2 : m === 'fixe' ? PAS_FIXE : m === 'pile' ? 1 : 2.5);
+/** Le pas choisi pour l'exercice, sinon celui de son matériel. */
+export const pasDe = (e: Pick<Exo, 'materiel' | 'pas'>) => e.pas ?? pasDeCharge(e.materiel);
 /** On ne descend pas sous la barre vide, ni sous la plus légère des barres toutes faites. */
 export const chargeMini = (e: Pick<Exo, 'materiel' | 'barre'>) =>
   (e.materiel === 'barre' ? barreDe(e) : e.materiel === 'fixe' ? BARRES_FIXES[0] : 0);
@@ -60,7 +64,7 @@ export const avecBarre = (x: Exo, choix: ChoixDeBarre): Exo =>
 /** Monte ou descend toutes les séries d'un coup, d'un cran. Une pyramide garde ses écarts. */
 export function decaler(exo: Exo, sens: 1 | -1): Exo {
   const bas = Math.min(...exo.series.map((s) => s.kg));
-  const pas = Math.max(sens * pasDeCharge(exo.materiel), Math.min(0, chargeMini(exo) - bas));
+  const pas = Math.max(sens * pasDe(exo), Math.min(0, chargeMini(exo) - bas));
   return { ...exo, series: exo.series.map((s) => ({ ...s, kg: s.kg + pas })) };
 }
 
@@ -221,6 +225,18 @@ export function changerBarre(ec: EnCours, choix: ChoixDeBarre): EnCours {
 }
 
 export const annulerSerie = (ec: EnCours): EnCours => avecSerie(ec, ec.e, ec.s, { faite: false });
+
+/** Change le pas des boutons − et + de l'exercice affiché. */
+export const changerPas = (ec: EnCours, pas: number): EnCours =>
+  ({ ...ec, exos: remplacer(ec.exos, ec.e, { ...ec.exos[ec.e], exo: { ...ec.exos[ec.e].exo, pas } }) });
+
+/** Où en est la séance : la part faite de chaque exercice, et les totaux. */
+export function avancement(ec: EnCours) {
+  const parts = ec.exos.map(({ series }) => series.filter((s) => s.faite).length / series.length);
+  const series = ec.exos.reduce((n, x) => n + x.series.length, 0);
+  const faites = ec.exos.reduce((n, x) => n + x.series.filter((s) => s.faite).length, 0);
+  return { parts, finis: parts.filter((p) => p === 1).length, faites, series };
+}
 
 export function terminer(ec: EnCours, maintenant: number): Bilan | null {
   const exos = ec.exos.flatMap(({ exo, series }) => {

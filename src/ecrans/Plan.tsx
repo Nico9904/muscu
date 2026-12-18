@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { exoDepuis } from '../catalogue';
 import { BoutonSur } from '../composants/BoutonSur';
 import { couleurs } from '../composants/outils';
-import { decaler, duree, nombre, pasDeCharge, uniteCourte } from '../logique';
+import { decaler, duree, nombre, pasDe, uniteCourte } from '../logique';
 import { changer, changerSeances, planActif, useEtat } from '../magasin';
 import { MAX_SEANCES, nouvelId, type Exo, type Seance } from '../plan';
 import { ChoixExo } from './ChoixExo';
@@ -124,9 +124,9 @@ export function EcranPlan({ depart }: { depart: number }) {
                 </div>
               ) : e.materiel === 'corps' && e.series.every((s) => s.kg === 0) ? <span className="au-corps">Poids du corps</span> : (
                 <div className="cran">
-                  <button aria-label={`${e.nom}, enlever ${nombre(pasDeCharge(e.materiel))} kg`} onClick={() => majExos((l) => l.map((x) => (x.id === e.id ? decaler(x, -1) : x)))}>−</button>
+                  <button aria-label={`${e.nom}, enlever ${nombre(pasDe(e))} kg`} onClick={() => majExos((l) => l.map((x) => (x.id === e.id ? decaler(x, -1) : x)))}>−</button>
                   <span><b>{charges(e)}</b>kg</span>
-                  <button aria-label={`${e.nom}, ajouter ${nombre(pasDeCharge(e.materiel))} kg`} onClick={() => majExos((l) => l.map((x) => (x.id === e.id ? decaler(x, 1) : x)))}>+</button>
+                  <button aria-label={`${e.nom}, ajouter ${nombre(pasDe(e))} kg`} onClick={() => majExos((l) => l.map((x) => (x.id === e.id ? decaler(x, 1) : x)))}>+</button>
                 </div>
               )}
             </li>

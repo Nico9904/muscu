@@ -4,7 +4,7 @@ import { BoutonSur } from '../composants/BoutonSur';
 import { ChoixBarre } from '../composants/ChoixBarre';
 import { Nombre } from '../composants/Nombre';
 import { couleurs } from '../composants/outils';
-import { avecBarre, avecMateriel, decaler, duree, nombre, pasDeCharge } from '../logique';
+import { avecBarre, avecMateriel, decaler, duree, nombre, PAS, pasDe } from '../logique';
 import { useEtat } from '../magasin';
 import { MATERIELS, MUSCLES, UNITES, barreDe, type Exo, type Materiel, type Muscle, type Unite } from '../plan';
 import { ChoixExo } from './ChoixExo';
@@ -45,7 +45,7 @@ export function Edition({ exo, no, pris, annuler, actions, supprimer }: Props) {
     );
   }
 
-  const pas = pasDeCharge(x.materiel);
+  const pas = pasDe(x);
   return (
     <div ref={racine} style={couleurs(no)}>
       <header className="plan-haut">
@@ -82,6 +82,10 @@ export function Edition({ exo, no, pris, annuler, actions, supprimer }: Props) {
         <div className="reglage"><label htmlFor="materiel">Matériel</label>
           <select id="materiel" value={x.materiel} onChange={(e) => setX({ ...avecMateriel(x, e.target.value as Materiel), paire: undefined })}>
             {Object.entries(MATERIELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select></div>
+        <div className="reglage"><label htmlFor="pas">Pas de − et +</label>
+          <select id="pas" value={pas} onChange={(e) => maj({ pas: Number(e.target.value) })}>
+            {[...new Set([...PAS, pas])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{nombre(p)} kg</option>)}
           </select></div>
         {x.materiel === 'barre' && (
           <div className="reglage"><span>Barre</span>
